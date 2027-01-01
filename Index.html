@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Qazo</title>
+<meta name="claude:search" content="A Qazo tracker: a 2027 calendar grid with six circles per day. Tap a circle to turn it green or red, scroll through the dates, and open the counter to see red totals for each column.">
+<style>
+:root{--bg:#e4e6e7;--ink:#17251f;--line:#b3bcb8;--green:#1f9d62;--red:#c93b34;--today:#d2e5da;box-sizing:border-box;color-scheme:light;
+padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#2b2f31;--ink:#e8f0ec;--line:#4a5552;--today:#35453d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#2b2f31;--ink:#e8f0ec;--line:#4a5552;--today:#35453d;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;user-select:none}
+#app{height:100%;max-width:460px;margin:auto;display:flex;flex-direction:column;padding:8px 10px}
+#list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-block:3px solid var(--ink)}
+.row,#letters{display:grid;grid-template-columns:repeat(6,1fr) 70px}
+.row{border-bottom:2px solid var(--ink)}
+.row:last-child{border-bottom:0}
+.cell{aspect-ratio:1;display:grid;place-items:center;border-right:1px solid var(--line)}
+.cell:first-child{border-left:3px solid var(--ink)}
+.cell:nth-child(6){border-right:3px solid var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+.dot{width:72%;aspect-ratio:1;border-radius:50%;border:2.5px solid var(--ink)}
+.dot[data-s="1"]{background:var(--green);border-color:var(--green)}
+.dot[data-s="2"]{background:var(--red);border-color:var(--red)}
+.dot:disabled{border-color:var(--line);cursor:default}
+.dot:disabled::after{content:"🔒";font-size:clamp(12px,4.5vw,20px)}
+button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.date{border-right:3px solid var(--ink);align-self:stretch;display:grid;place-items:center;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.today{background:var(--today)}
+.today .date{font-weight:700}
+#letters{padding:8px 0;text-align:center;font-size:clamp(10px,3vw,15px);font-weight:600}
+#total{display:flex;align-items:center;justify-content:center;gap:12px;font-size:28px;font-weight:700;padding:4px}
+#num{min-width:76px;height:60px;padding:0 10px;display:grid;place-items:center;border:3px solid var(--ink);border-radius:8px;color:var(--red);font-variant-numeric:tabular-nums}
+#over{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:24px;cursor:pointer}
+#over[hidden]{display:none}
+#card{width:100%;max-width:300px;background:var(--bg);border:3px solid var(--ink);border-radius:14px;padding:6px 20px}
+#card div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;font-size:22px;border-bottom:1px solid var(--line)}
+#card div:last-child{border:0}
+#card b{color:var(--red)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="list"></div>
+  <div id="letters"><span>Bomdod</span><span>Peshin</span><span>Asr</span><span>Shom</span><span>Xufton</span><span>Vitr</span></div>
+  <button id="total" aria-label="Qazo tafsilotlari">Qazo <span id="num">0</span> ta</button>
+</div>
+<div id="over" hidden><div id="card" role="dialog" aria-label="Qazolar soni"></div></div>
+<script>
+const P=['B','P','A','Sh','X','V'], NAMES=['Bomdod','Peshin','Asr','Shom','Xufton','Vitr'];
+const M=['yan','fev','mar','apr','may','iyn','iyl','avg','sen','okt','noy','dek'];
+const STATE=['belgilanmagan','yashil','qizil'];
+const list=document.getElementById('list'), over=document.getElementById('over');
+let data={};
+try{data=JSON.parse(localStorage.getItem('qazo2027'))||{}}catch(e){}
+
+const now=new Date();
+let html='', todayKey='';
+// 31-dekabr tepada, 1-yanvar pastda
+for(let d=new Date(2027,11,31); d.getFullYear()===2027; d.setDate(d.getDate()-1)){
+  const key=d.getMonth()+1+'-'+d.getDate();
+  const label=d.getDate()+'.'+M[d.getMonth()]+'.27';
+  const isToday=d.toDateString()===now.toDateString();
+  if(isToday) todayKey=key;
+  const v=d>now?[]:data[key]||[];
+  html+=`<div class="row${isToday?' today':''}" data-k="${key}">`+
+    P.map((p,i)=>`<div class="cell"><button class="dot" data-i="${i}"${d>now?' disabled':''} data-s="${v[i]||0}" aria-label="${label} ${NAMES[i]}: ${STATE[v[i]||0]}"></button></div>`).join('')+
+    `<div class="date">${label}</div></div>`;
+}
+list.innerHTML=html;
+
+const count=i=>Object.entries(data).filter(([k,v])=>{const [m,d]=k.split('-');return new Date(2027,m-1,d)<=new Date()&&v[i]===2}).length;
+// yangi kun boshlansa, qulf ochilishi uchun sahifa yangilanadi
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&new Date().toDateString()!==now.toDateString())location.reload()});
+const total=()=>document.getElementById('num').textContent=P.reduce((s,p,i)=>s+count(i),0);
+total();
+
+// ochilganda bugungi kun (yoki 1-yanvar) eng pastda turadi
+const row=list.querySelector(`[data-k="${todayKey||'1-1'}"]`);
+list.scrollTop=row.offsetTop-list.offsetTop+row.offsetHeight-list.clientHeight+3;
+
+list.addEventListener('click',e=>{
+  const b=e.target.closest('.dot'); if(!b) return;
+  const k=b.closest('.row').dataset.k, i=+b.dataset.i;
+  const v=data[k]||(data[k]=[0,0,0,0,0,0]);
+  v[i]=((v[i]||0)+1)%3;
+  b.dataset.s=v[i];
+  b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/[^:]+$/,' '+STATE[v[i]]));
+  total();
+  try{localStorage.setItem('qazo2027',JSON.stringify(data))}catch(e){}
+});
+
+document.getElementById('total').addEventListener('click',()=>{
+  document.getElementById('card').innerHTML=P.map((p,i)=>`<div><span>${NAMES[i]}</span><span><b>${count(i)}</b> ta</span></div>`).join('');
+  over.hidden=false;
+});
+over.addEventListener('click',()=>over.hidden=true);
+addEventListener('keydown',e=>{if(e.key==='Escape')over.hidden=true});
+</script>
+</body>
+</html>
